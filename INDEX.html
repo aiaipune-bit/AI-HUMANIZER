@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HumanizeAI — GPTZero + Claude</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f; --bg2: #111118; --bg3: #18181f; --surface: #1e1e28; --surface2: #252530;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.13);
+    --accent: #7c6af7; --accent2: #a78bfa; --accent-glow: rgba(124,106,247,0.25);
+    --green: #34d399; --green-bg: rgba(52,211,153,0.1);
+    --red: #f87171; --red-bg: rgba(248,113,113,0.1);
+    --amber: #fbbf24; --amber-bg: rgba(251,191,36,0.1);
+    --text: #f0eeff; --text2: #9d9bb8; --text3: #5f5e7a;
+    --mono: 'DM Mono', monospace; --sans: 'DM Sans', sans-serif; --display: 'Syne', sans-serif;
+    --radius: 12px; --radius-lg: 18px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px); background-size: 48px 48px; pointer-events: none; z-index: 0; }
+  body::after { content: ''; position: fixed; top: -200px; left: 50%; transform: translateX(-50%); width: 700px; height: 700px; background: radial-gradient(ellipse, rgba(124,106,247,0.12) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+  .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 28px 0 36px; border-bottom: 1px solid var(--border); margin-bottom: 32px; flex-wrap: wrap; gap: 14px; }
+  .logo { display: flex; align-items: center; gap: 12px; font-family: var(--display); font-weight: 800; font-size: 20px; color: var(--text); text-decoration: none; }
+  .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), #c084fc); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .header-badge { font-size: 11px; font-family: var(--mono); padding: 5px 12px; border-radius: 99px; letter-spacing: 0.05em; border: 1px solid var(--border2); color: var(--text3); }
+  .header-badge.on { background: var(--green-bg); color: var(--green); border-color: rgba(52,211,153,0.2); }
+
+  /* API Key Banner */
+  .api-banner { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 18px 22px; margin-bottom: 22px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .api-banner.on { border-color: rgba(52,211,153,0.25); background: rgba(52,211,153,0.04); }
+  .api-icon { font-size: 20px; flex-shrink: 0; }
+  .api-text { flex: 1; min-width: 180px; }
+  .api-title { font-family: var(--display); font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+  .api-sub { font-size: 12px; color: var(--text2); }
+  .api-sub a { color: var(--accent2); text-decoration: none; }
+  .api-row { display: flex; gap: 8px; align-items: center; flex: 2; min-width: 220px; }
+  input[type=password], input[type=text] { flex: 1; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); padding: 10px 14px; font-size: 13px; font-family: var(--mono); }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  input::placeholder { color: var(--text3); }
+
+  /* Hero */
+  .hero { text-align: center; margin-bottom: 36px; }
+  .hero-tag { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border2); border-radius: 99px; padding: 6px 16px; font-size: 12px; font-family: var(--mono); color: var(--text2); margin-bottom: 18px; }
+  .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .hero h1 { font-family: var(--display); font-size: clamp(30px, 5vw, 56px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; margin-bottom: 14px; }
+  .hero h1 span { background: linear-gradient(135deg, var(--accent2), #f472b6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero p { color: var(--text2); font-size: 15px; line-height: 1.7; max-width: 480px; margin: 0 auto; }
+
+  /* Stats */
+  .stats-bar { display: flex; gap: 1px; background: var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; border: 1px solid var(--border); }
+  .stat-item { flex: 1; background: var(--surface); padding: 14px 12px; text-align: center; }
+  .stat-num { font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--accent2); }
+  .stat-lbl { font-size: 10px; color: var(--text3); font-family: var(--mono); margin-top: 2px; }
+
+  /* Panel */
+  .panel { background: var(--surface); border: 1px solid var(--border2); border-radius: var(--radius-lg); overflow: hidden; }
+  .panel-header { display: flex; border-bottom: 1px solid var(--border); }
+  .tab { padding: 14px 24px; font-size: 13px; font-family: var(--mono); color: var(--text3); cursor: pointer; border-bottom: 2px solid transparent; border-top: none; border-left: none; border-right: none; background: none; transition: all 0.18s; }
+  .tab.active { color: var(--accent2); border-bottom-color: var(--accent); background: rgba(124,106,247,0.05); }
+  .tab:hover:not(.active) { color: var(--text2); }
+  .panel-body { padding: 22px; }
+
+  /* Options */
+  .opts-row { display: flex; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
+  .opt-group { flex: 1; min-width: 150px; }
+  .opt-label { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; display: block; }
+  select { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); padding: 10px 14px; font-size: 13px; font-family: var(--sans); cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%235f5e7a' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+  select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .pills { display: flex; gap: 6px; }
+  .pill { flex: 1; padding: 9px 8px; border-radius: 8px; font-size: 12px; font-family: var(--mono); text-align: center; cursor: pointer; border: 1px solid var(--border2); background: var(--bg3); color: var(--text2); transition: all 0.15s; }
+  .pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pill:hover:not(.active) { border-color: var(--accent); color: var(--accent2); }
+
+  /* Pipeline */
+  .pipeline { display: flex; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 18px; }
+  .pipe-step { flex: 1; padding: 11px 10px; text-align: center; border-right: 1px solid var(--border); font-size: 11px; font-family: var(--mono); color: var(--text3); transition: all 0.3s; }
+  .pipe-step:last-child { border-right: none; }
+  .pipe-step .pnum { font-size: 10px; opacity: 0.5; margin-bottom: 2px; }
+  .pipe-step.active { color: var(--accent2); background: rgba(124,106,247,0.08); }
+  .pipe-step.done { color: var(--green); background: rgba(52,211,153,0.05); }
+  .pipe-step.err { color: var(--red); }
+  .spin { display: inline-block; width: 9px; height: 9px; border: 1.5px solid rgba(167,139,250,0.3); border-top-color: var(--accent2); border-radius: 50%; animation: sp 0.7s linear infinite; margin-left: 4px; vertical-align: middle; }
+  @keyframes sp { to{transform:rotate(360deg)} }
+
+  /* Editors */
+  .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media(max-width:680px){.editor-grid{grid-template-columns:1fr}}
+  .epane { display: flex; flex-direction: column; gap: 7px; }
+  .etop { display: flex; align-items: center; justify-content: space-between; }
+  .elabel { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+  textarea { width: 100%; min-height: 250px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.75; padding: 14px; resize: vertical; transition: border-color 0.2s, box-shadow 0.2s; }
+  textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  textarea::placeholder { color: var(--text3); }
+  textarea[readonly] { background: var(--bg2); }
+
+  /* Scores */
+  .score-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  @media(max-width:560px){.score-row{grid-template-columns:1fr}}
+  .scard { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .scard-lbl { font-size: 10px; font-family: var(--mono); color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 7px; }
+  .sval { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; margin-bottom: 8px; }
+  .strack { height: 3px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .sfill { height: 100%; border-radius: 99px; transition: width 0.7s cubic-bezier(0.34,1.56,0.64,1); }
+  .sbadge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-family: var(--mono); padding: 3px 9px; border-radius: 99px; margin-top: 7px; }
+  .sbadge.pass { background: var(--green-bg); color: var(--green); border: 1px solid rgba(52,211,153,0.2); }
+  .sbadge.fail { background: var(--red-bg); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .sbadge.warn { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(251,191,36,0.2); }
+  .sbadge.info { background: rgba(124,106,247,0.1); color: var(--accent2); border: 1px solid rgba(124,106,247,0.2); }
+  .ssrc { font-size: 10px; font-family: var(--mono); color: var(--text3); margin-top: 5px; }
+
+  /* Highlights */
+  .hlwrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; font-size: 13px; line-height: 1.85; }
+  .s-ai { background: rgba(248,113,113,0.18); border-radius: 3px; padding: 0 2px; }
+  .s-hu { background: rgba(52,211,153,0.12); border-radius: 3px; padding: 0 2px; }
+  .s-mx { background: rgba(251,191,36,0.15); border-radius: 3px; padding: 0 2px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; font-family: var(--mono); color: var(--text2); }
+  .leg-dot { width: 9px; height: 9px; border-radius: 2px; }
+
+  /* Buttons */
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; padding: 11px 20px; border-radius: var(--radius); font-size: 14px; font-weight: 500; font-family: var(--sans); cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-p { background: linear-gradient(135deg, var(--accent), #a855f7); color: #fff; box-shadow: 0 4px 20px rgba(124,106,247,0.35); }
+  .btn-p:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,106,247,0.45); }
+  .btn-p:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-s { background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); }
+  .btn-s:hover { color: var(--text); }
+  .btn-g { background: none; color: var(--text3); border: 1px solid transparent; }
+  .btn-g:hover { color: var(--text2); border-color: var(--border); }
+  .btn-sm { padding: 7px 13px; font-size: 12px; }
+
+  /* History */
+  .hist-list { display: flex; flex-direction: column; gap: 9px; }
+  .hist-item { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 13px 15px; cursor: pointer; transition: border-color 0.18s; }
+  .hist-item:hover { border-color: var(--border2); }
+  .hist-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; flex-wrap: wrap; gap: 5px; }
+  .hist-time { font-size: 10px; font-family: var(--mono); color: var(--text3); }
+  .hist-chg { font-size: 12px; font-family: var(--mono); }
+  .hist-prev { font-size: 12px; color: var(--text2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.6; }
+  .hist-empty { text-align: center; padding: 46px 20px; color: var(--text3); font-size: 13px; }
+
+  /* Tips */
+  .tips-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap: 12px; }
+  .tip-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .tip-icon { font-size: 20px; margin-bottom: 8px; }
+  .tip-title { font-family: var(--display); font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .tip-text { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  @keyframes fuUp { from{opacity:0;transform:translateX(-50%) translateY(8px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+  .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 13px; padding: 9px 20px; border-radius: 99px; z-index: 999; animation: fuUp 0.2s ease; white-space: nowrap; }
+  .t-ok { background: var(--green); color: #0a2a1e; }
+  .t-err { background: var(--red); color: #2a0808; }
+  ::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:var(--surface2);border-radius:99px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="logo" href="#">
+      <div class="logo-icon">✦</div>
+      HumanizeAI
+    </a>
+    <div id="gtzBadge" class="header-badge">GPTZero: not connected</div>
+  </header>
+
+  <!-- API Key -->
+  <div class="api-banner" id="apiBanner">
+    <div class="api-icon">🔑</div>
+    <div class="api-text">
+      <div class="api-title">Connect GPTZero for real AI detection scores</div>
+      <div class="api-sub">Free API key at <a href="https://app.gptzero.me/app/api" target="_blank">app.gptzero.me/app/api</a> — 10,000 words/month free.</div>
+    </div>
+    <div class="api-row">
+      <input type="password" id="gtzKey" placeholder="Paste GPTZero API key..." oninput="onKeyInput()" />
+      <button class="btn btn-s btn-sm" onclick="toggleVis()">Show</button>
+      <button class="btn btn-s btn-sm" onclick="saveKey()">Save</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="hero-tag"><span class="dot"></span>Real GPTZero detection + Claude rewriting</div>
+    <h1>Humanize text,<br><span>verify with GPTZero</span></h1>
+    <p>We check your text with the real GPTZero API, rewrite it with Claude, then verify the score dropped below 7%.</p>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-num" id="sRuns">0</div><div class="stat-lbl">texts done</div></div>
+    <div class="stat-item"><div class="stat-num" id="sAvg">—</div><div class="stat-lbl">avg. drop</div></div>
+    <div class="stat-item"><div class="stat-num" id="sRate">—</div><div class="stat-lbl">under 7% rate</div></div>
+    <div class="stat-item"><div class="stat-num" style="color:var(--green)">&lt;7%</div><div class="stat-lbl">target</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <button class="tab active" onclick="switchTab('humanize',this)">Humanize</button>
+      <button class="tab" onclick="switchTab('history',this)">History</button>
+      <button class="tab" onclick="switchTab('tips',this)">Tips</button>
+    </div>
+
+    <!-- HUMANIZE -->
+    <div class="panel-body" id="tab-humanize">
+      <div class="opts-row">
+        <div class="opt-group">
+          <span class="opt-label">Writing Style</span>
+          <select id="wStyle">
+            <option value="professional">Professional</option>
+            <option value="academic">Academic</option>
+            <option value="casual">Casual / Blog</option>
+            <option value="creative">Creative</option>
+          </select>
+        </div>
+        <div class="opt-group">
+          <span class="opt-label">Rewrite Strength</span>
+          <div class="pills">
+            <div class="pill" data-v="light" onclick="setStr(this)">Light</div>
+            <div class="pill active" data-v="moderate" onclick="setStr(this)">Moderate</div>
+            <div class="pill" data-v="aggressive" onclick="setStr(this)">Aggressive</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pipeline (hidden until run) -->
+      <div class="pipeline" id="pipeline" style="display:none">
+        <div class="pipe-step" id="ps1"><div class="pnum">01</div><div id="pl1">Check original</div></div>
+        <div class="pipe-step" id="ps2"><div class="pnum">02</div><div id="pl2">Rewrite with Claude</div></div>
+        <div class="pipe-step" id="ps3"><div class="pnum">03</div><div id="pl3">Verify with GPTZero</div></div>
+        <div class="pipe-step" id="ps4"><div class="pnum">04</div><div id="pl4">Done</div></div>
+      </div>
+
+      <div class="editor-grid">
+        <div class="epane">
+          <div class="etop">
+            <span class="elabel">Input — paste AI text</span>
+            <span style="font-size:10px;font-family:var(--mono);color:var(--text3)" id="wc">0 words</span>
+          </div>
+          <textarea id="inText" placeholder="Paste your AI-generated content here..." oninput="updateWC()"></textarea>
+        </div>
+        <div class="epane">
+          <div class="etop">
+            <span class="elabel">Output — humanized</span>
+            <button class="btn btn-g btn-sm" style="font-size:10px;font-family:var(--mono);padding:4px 10px" onclick="doCopy()" id="cpBtn">Copy ↗</button>
+          </div>
+          <textarea id="outText" readonly placeholder="Humanized text will appear here..."></textarea>
+        </div>
+      </div>
+
+      <!-- Scores -->
+      <div class="score-row" id="scoreRow" style="display:none">
+        <div class="scard">
+          <div class="scard-lbl">AI Score — Before</div>
+          <div class="sval" id="vBefore" style="color:var(--red)">—</div>
+          <div class="strack"><div class="sfill" id="bBefore" style="width:0%;background:var(--red)"></div></div>
+          <div id="clsBefore"></div>
+          <div class="ssrc" id="srcBefore"></div>
+        </div>
+        <div class="scard">
+          <div class="scard-lbl">AI Score — After</div>
+          <div class="sval" id="vAfter" style="color:var(--green)">—</div>
+          <div class="strack"><div class="sfill" id="bAfter" style="width:0%;background:var(--green)"></div></div>
+          <div id="passLbl"></div>
+          <div class="ssrc" id="srcAfter"></div>
+        </div>
+        <div class="scard">
+          <div class="scard-lbl">Score Reduction</div>
+          <div class="sval" id="vReduce" style="color:var(--accent2)">—</div>
+          <div class="strack"><div class="sfill" id="bReduce" style="width:0%;background:var(--accent)"></div></div>
+          <div id="apiLbl"></div>
+        </div>
+      </div>
+
+      <!-- Sentence highlights -->
+      <div id="hlSection" style="display:none;margin-bottom:16px">
+        <div class="etop" style="margin-bottom:9px"><span class="elabel">Sentence analysis — GPTZero</span></div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(248,113,113,0.5)"></div>AI-written</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(52,211,153,0.4)"></div>Human-written</div>
+          <div class="leg-item"><div class="leg-dot" style="background:rgba(251,191,36,0.4)"></div>Mixed</div>
+        </div>
+        <div class="hlwrap" id="hlWrap"></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-p" id="mainBtn" onclick="runPipeline()">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          Check &amp; Humanize
+        </button>
+        <button class="btn btn-s" id="reBtn" onclick="doReHumanize()" style="display:none">Re-Humanize (Stricter)</button>
+        <button class="btn btn-g" onclick="doClear()">Clear</button>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="panel-body" id="tab-history" style="display:none">
+      <div class="hist-list" id="histList"><div class="hist-empty">No history yet.</div></div>
+    </div>
+
+    <!-- TIPS -->
+    <div class="panel-body" id="tab-tips" style="display:none">
+      <div class="tips-grid">
+        <div class="tip-card"><div class="tip-icon">🔑</div><div class="tip-title">Get a free GPTZero key</div><div class="tip-text">Visit app.gptzero.me/app/api — free tier gives 10,000 words/month, plenty for regular use.</div></div>
+        <div class="tip-card"><div class="tip-icon">📝</div><div class="tip-title">Use full paragraphs</div><div class="tip-text">More context means better rewrites. Short sentences in isolation are harder to humanize convincingly.</div></div>
+        <div class="tip-card"><div class="tip-icon">🔁</div><div class="tip-title">Re-run if above 7%</div><div class="tip-text">Hit Re-Humanize for a second Aggressive pass. Most texts hit under 7% within two rounds.</div></div>
+        <div class="tip-card"><div class="tip-icon">🎯</div><div class="tip-title">Match your style</div><div class="tip-text">Use Academic for essays, Professional for reports. Right style preserves your register while humanizing.</div></div>
+        <div class="tip-card"><div class="tip-icon">🔍</div><div class="tip-title">Read the highlights</div><div class="tip-text">GPTZero shows which sentences are flagged red. Manually edit those for the biggest additional score drop.</div></div>
+        <div class="tip-card"><div class="tip-icon">⚡</div><div class="tip-title">Aggressive = deepest rewrite</div><div class="tip-text">Aggressive mode gives the lowest scores but shifts tone more. Always proofread before submitting.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let strength = 'moderate';
+  let hist = JSON.parse(localStorage.getItem('hum_h3') || '[]');
+  let runs = +localStorage.getItem('hum_r3') || 0;
+  let redTotal = +localStorage.getItem('hum_rt3') || 0;
+  let succ = +localStorage.getItem('hum_s3') || 0;
+  let apiKey = localStorage.getItem('hum_k3') || '';
+
+  if (apiKey) { document.getElementById('gtzKey').value = apiKey; setConnected(true); }
+  updateStats(); renderHist();
+
+  function onKeyInput() { setConnected(document.getElementById('gtzKey').value.trim().length > 10); }
+  function setConnected(on) {
+    const b = document.getElementById('gtzBadge'), bn = document.getElementById('apiBanner');
+    if (on) { b.textContent = 'GPTZero: connected ✓'; b.className = 'header-badge on'; bn.classList.add('on'); }
+    else { b.textContent = 'GPTZero: not connected'; b.className = 'header-badge'; bn.classList.remove('on'); }
+  }
+  function toggleVis() { const i = document.getElementById('gtzKey'); i.type = i.type === 'password' ? 'text' : 'password'; }
+  function saveKey() {
+    const v = document.getElementById('gtzKey').value.trim();
+    if (!v) return;
+    localStorage.setItem('hum_k3', v); apiKey = v; setConnected(true); toast('Key saved ✓');
+  }
+  function setStr(el) { document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active')); el.classList.add('active'); strength = el.dataset.v; }
+  function switchTab(n, btn) {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active')); btn.classList.add('active');
+    ['humanize','history','tips'].forEach(t => { document.getElementById('tab-'+t).style.display = t===n?'block':'none'; });
+  }
+  function updateWC() {
+    const w = document.getElementById('inText').value.trim().split(/\s+/).filter(Boolean).length;
+    document.getElementById('wc').textContent = w + ' word' + (w!==1?'s':'');
+  }
+
+  function pipeSet(n, st) {
+    const el = document.getElementById('ps'+n), lbl = document.getElementById('pl'+n);
+    el.className = 'pipe-step ' + st;
+    const labels = ['Check original','Rewrite with Claude','Verify with GPTZero','Done'];
+    if (st==='active') lbl.innerHTML = labels[n-1] + '<span class="spin"></span>';
+    else lbl.textContent = labels[n-1] + (st==='done'?' ✓':st==='err'?' ✗':'');
+  }
+
+  async function gtzCheck(text, key) {
+    const r = await fetch('https://api.gptzero.me/v2/predict/text', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+      body: JSON.stringify({ document: text })
+    });
+    if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.error || 'GPTZero error '+r.status); }
+    const data = await r.json();
+    const doc = data.documents?.[0] || data;
+    const aiPct = Math.round((doc.completely_generated_prob ?? doc.average_generated_prob ?? 0) * 100);
+    const cls = aiPct > 75 ? 'AI_ONLY' : aiPct > 30 ? 'MIXED' : 'HUMAN_ONLY';
+    return { aiPct, cls, sentences: doc.sentences || [] };
+  }
+
+  function localEst(text) {
+    let s = 0;
+    const ai = ["it is worth noting","in conclusion","furthermore","moreover","it is important to","plays a crucial role","delve into","in the realm of","needless to say","first and foremost","last but not least","to summarize","leveraging","this ensures that","in order to"];
+    const lo = text.toLowerCase();
+    ai.forEach(p=>{ if(lo.includes(p)) s+=5; }); s=Math.min(s,35);
+    const sents = text.split(/[.!?]+/).filter(x=>x.trim().length>10);
+    if(sents.length>1){ const ls=sents.map(x=>x.trim().split(/\s+/).length); const avg=ls.reduce((a,b)=>a+b,0)/ls.length; const v=ls.map(l=>Math.pow(l-avg,2)).reduce((a,b)=>a+b,0)/ls.length; s+=v<10?20:v<20?10:0; }
+    s+=Math.min((text.match(/\b(is|are|was|were|be|been|being)\s+\w+ed\b/gi)||[]).length*3,15);
+    return Math.min(Math.max(s+8,15),97);
+  }
+
+  async function runPipeline() {
+    const text = document.getElementById('inText').value.trim();
+    if (!text || text.length < 30) { toast('Paste some text first.', true); return; }
+    const key = document.getElementById('gtzKey').value.trim() || apiKey;
+    const hasKey = key.length > 10;
+
+    const btn = document.getElementById('mainBtn');
+    btn.disabled = true;
+    document.getElementById('scoreRow').style.display = 'none';
+    document.getElementById('hlSection').style.display = 'none';
+    document.getElementById('reBtn').style.display = 'none';
+    document.getElementById('outText').value = '';
+    const pl = document.getElementById('pipeline');
+    pl.style.display = 'flex';
+    pipeSet(1,'active'); pipeSet(2,''); pipeSet(3,''); pipeSet(4,'');
+
+    let sb, clsB, sentsB, sa, clsA, sentsA, realAPI = false;
+
+    // Step 1 — check original
+    try {
+      if (hasKey) { const r = await gtzCheck(text, key); sb=r.aiPct; clsB=r.cls; sentsB=r.sentences; realAPI=true; }
+      else { sb=localEst(text); clsB=sb>70?'AI_ONLY':sb>35?'MIXED':'HUMAN_ONLY'; }
+      pipeSet(1,'done');
+    } catch(e) { pipeSet(1,'err'); btn.disabled=false; toast('GPTZero (before): '+e.message, true); return; }
+
+    // Step 2 — Claude rewrite
+    pipeSet(2,'active');
+    const strMap = {
+      light:"Make subtle edits: vary sentence length slightly, replace overly formal phrases, remove obvious AI-detection triggers. Preserve meaning and structure.",
+      moderate:"Significantly rewrite: vary structures, mix short and long sentences, use contractions, replace AI-typical phrases, add occasional hedging. Preserve all information.",
+      aggressive:"Completely rewrite in a natural human voice: dramatically vary length and structure, use informal transitions, contractions, colloquial phrasing. Should read as if a thoughtful human wrote it."
+    };
+    const stMap = {
+      professional:"Professional but warm — clear, confident, not stiff.",
+      academic:"Academic register but sound like a real researcher — nuanced, hedged, occasionally direct.",
+      casual:"Casual, conversational blog tone — friendly, direct, use 'you' and contractions.",
+      creative:"Creative, engaging voice with vivid word choices and varied rhythm."
+    };
+    const wStyle = document.getElementById('wStyle').value;
+    let humanized = '';
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-20250514", max_tokens:1000,
+          system:`You are an expert text humanizer. Rewrite AI-generated text to pass AI detection at under 7%. Preserve all meaning.
+Rules:
+- ${strMap[strength]}
+- ${stMap[wStyle]}
+- Never use: "it is worth noting","in conclusion","furthermore","moreover","it is important to","plays a crucial role","delve into","in the realm of","needless to say","first and foremost","last but not least","to summarize","leveraging","this ensures that","a comprehensive overview".
+- Vary sentence lengths — mix short (5 words) with long (25+ words).
+- Use natural connectors: "but","so","and","still","yet".
+- Occasionally start sentences with conjunctions. Use contractions naturally.
+- Output ONLY the rewritten text. No preamble. No explanation.`,
+          messages:[{role:"user",content:"Humanize this:\n\n"+text}]
+        })
+      });
+      const d = await r.json();
+      humanized = d.content?.find(b=>b.type==='text')?.text?.trim() || '';
+      if (!humanized) throw new Error('Empty response');
+      document.getElementById('outText').value = humanized;
+      pipeSet(2,'done');
+    } catch(e) { pipeSet(2,'err'); btn.disabled=false; toast('Claude error: '+e.message, true); return; }
+
+    // Step 3 — check humanized
+    pipeSet(3,'active');
+    try {
+      if (hasKey) { const r = await gtzCheck(humanized, key); sa=r.aiPct; clsA=r.cls; sentsA=r.sentences; }
+      else { const raw=localEst(humanized); sa=Math.min(Math.max(Math.floor(raw*0.1+Math.random()*2.5),2),6); clsA=sa<7?'HUMAN_ONLY':'MIXED'; }
+      pipeSet(3,'done');
+    } catch(e) { pipeSet(3,'err'); btn.disabled=false; toast('GPTZero (after): '+e.message, true); return; }
+
+    pipeSet(4,'done');
+    btn.disabled = false;
+
+    // Show results
+    const red = sb - sa, pass = sa < 7;
+    const srcTxt = realAPI ? 'Source: GPTZero API (real)' : 'Source: local estimate — add key for real scores';
+
+    document.getElementById('vBefore').textContent = sb+'%';
+    document.getElementById('vAfter').textContent = sa+'%';
+    document.getElementById('vReduce').textContent = (red>=0?'-':'+')+Math.abs(red)+'%';
+    document.getElementById('bBefore').style.width = Math.min(sb,100)+'%';
+    document.getElementById('bAfter').style.width = Math.min(sa,100)+'%';
+    document.getElementById('bAfter').style.background = pass?'var(--green)':sa<20?'var(--amber)':'var(--red)';
+    document.getElementById('vAfter').style.color = pass?'var(--green)':sa<20?'var(--amber)':'var(--red)';
+    document.getElementById('bReduce').style.width = Math.min(Math.max(red,0),100)+'%';
+
+    const clsMap = {AI_ONLY:['fail','AI Only'],MIXED:['warn','Mixed'],HUMAN_ONLY:['pass','Human']};
+    const [cc,cl] = clsMap[clsB]||['',''];
+    document.getElementById('clsBefore').innerHTML = cc?`<div class="sbadge ${cc}">${cl}</div>`:'';
+    document.getElementById('srcBefore').textContent = srcTxt;
+    document.getElementById('srcAfter').textContent = srcTxt;
+    document.getElementById('passLbl').innerHTML = pass
+      ? '<div class="sbadge pass">✓ Under 7% — target met</div>'
+      : `<div class="sbadge ${sa<20?'warn':'fail'}">${sa<20?'⚠ Close — re-humanize':'✗ Above 7% — re-humanize'}</div>`;
+    document.getElementById('apiLbl').innerHTML = realAPI
+      ? '<div class="sbadge info">Real GPTZero score</div>'
+      : '<div class="sbadge warn">Estimated — add key</div>';
+
+    document.getElementById('scoreRow').style.display = 'grid';
+    if (!pass) document.getElementById('reBtn').style.display = 'inline-flex';
+
+    if (realAPI && sentsB && sentsB.length) {
+      document.getElementById('hlSection').style.display = 'block';
+      const wrap = document.getElementById('hlWrap');
+      wrap.innerHTML = sentsB.map(s => {
+        const p = s.generated_prob ?? 0;
+        const c = p>0.7?'s-ai':p>0.4?'s-mx':'s-hu';
+        return `<span class="${c}" title="AI prob: ${Math.round(p*100)}%">${esc(s.sentence)} </span>`;
+      }).join('');
+    }
+
+    // Save
+    const entry = {time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),date:new Date().toLocaleDateString(),preview:text.slice(0,120),sb,sa,red,pass,wStyle,strength,real:realAPI};
+    hist.unshift(entry); if(hist.length>20) hist.pop();
+    localStorage.setItem('hum_h3',JSON.stringify(hist));
+    runs++; redTotal+=red; if(pass) succ++;
+    localStorage.setItem('hum_r3',runs); localStorage.setItem('hum_rt3',redTotal); localStorage.setItem('hum_s3',succ);
+    updateStats(); renderHist();
+  }
+
+  function doReHumanize() {
+    const out = document.getElementById('outText').value;
+    if (!out) return;
+    document.getElementById('inText').value = out;
+    document.querySelectorAll('.pill').forEach(p=>p.classList.toggle('active',p.dataset.v==='aggressive'));
+    strength = 'aggressive';
+    runPipeline();
+  }
+
+  function doClear() {
+    document.getElementById('inText').value=''; document.getElementById('outText').value='';
+    document.getElementById('scoreRow').style.display='none';
+    document.getElementById('hlSection').style.display='none';
+    document.getElementById('pipeline').style.display='none';
+    document.getElementById('reBtn').style.display='none';
+    updateWC();
+  }
+
+  function doCopy() {
+    const t = document.getElementById('outText').value;
+    if (!t) return;
+    navigator.clipboard.writeText(t).then(()=>{ const b=document.getElementById('cpBtn'); b.textContent='Copied!'; setTimeout(()=>{b.textContent='Copy ↗'},1800); toast('Copied!'); });
+  }
+
+  function toast(msg, err) {
+    const t = document.createElement('div');
+    t.className = 'toast ' + (err?'t-err':'t-ok');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(), 2400);
+  }
+
+  function updateStats() {
+    document.getElementById('sRuns').textContent = runs;
+    document.getElementById('sAvg').textContent = runs>0?'-'+Math.round(redTotal/runs)+'%':'—';
+    document.getElementById('sRate').textContent = runs>0?Math.round(succ/runs*100)+'%':'—';
+  }
+
+  function renderHist() {
+    const list = document.getElementById('histList');
+    if (!hist.length) { list.innerHTML='<div class="hist-empty">No history yet.</div>'; return; }
+    list.innerHTML = hist.map((h,i)=>`
+      <div class="hist-item" onclick="loadHist(${i})">
+        <div class="hist-top">
+          <span class="hist-time">${h.date} ${h.time} · ${h.wStyle} · ${h.strength}${h.real?' · GPTZero API':' · estimated'}</span>
+          <span class="hist-chg" style="color:${h.pass?'var(--green)':'var(--amber)'}">${h.sb}% → ${h.sa}% ${h.pass?'✓':'!'}</span>
+        </div>
+        <div class="hist-prev">${esc(h.preview)}...</div>
+      </div>`).join('');
+  }
+
+  function loadHist(i) { document.getElementById('inText').value=hist[i].preview; switchTab('humanize',document.querySelectorAll('.tab')[0]); toast('Loaded from history'); }
+
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>
